@@ -42,8 +42,12 @@
   h1 .line { display: block; }
 
   /* min-height is set from app.js to the tallest room text, so the heading never jumps */
-  /* min-height is set from app.js to the tallest picture text, so the headline never jumps */
-  #panelWrap { margin-top: 18px; max-width: min(520px, 44vw, calc(100vw - 8.4vw - 560px)); }
+  /* The discovery text slides through this window (see frame() in app.js): the
+     18px padding holds soft mask edges so it fades in at the bottom and out at the top
+     without ever reaching the heading. */
+  #panelWrap { padding: 18px 0; margin-bottom: -18px; overflow: hidden;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%); max-width: min(520px, 44vw, calc(100vw - 8.4vw - 560px)); }
   #panel { display: flex; flex-direction: column; gap: 4px; }
   #pYear { display: none; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
   #pName { font-size: 20px; font-weight: 600; line-height: 1.25; text-wrap: pretty; }
@@ -120,11 +124,11 @@
   <header id="nav" class="enter">
     <nav>
       <a href="#visite" data-go="1">La Visite</a>
-      <a href="#salles" data-go="6">Les Salles</a>
+      <a href="#salles" data-go="3">Les Salles</a>
     </nav>
     <nav>
-      <a href="#futur" data-go="22">Souvenirs du Futur</a>
-      <a href="#projet" data-go="33">Le Projet</a>
+      <a href="#futur" data-go="18">Souvenirs du Futur</a>
+      <a href="#projet" data-go="29">Le Projet</a>
     </nav>
   </header>
 

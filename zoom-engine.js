@@ -5,7 +5,7 @@ void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-
 
   const FS = `#version 300 es
 precision highp float;
-uniform vec2 uRes; uniform float uS0,uE1,uE2,uTime;
+uniform vec2 uRes; uniform float uS0,uE1,uE2,uA1,uA2,uTime;
 uniform sampler2D uLo0,uHi0,uLo1,uHi1,uLo2,uHi2;
 uniform vec4 uP[3]; uniform vec4 uQ[3]; uniform vec4 uW[3];
 out vec4 o;
@@ -47,7 +47,10 @@ float mask(vec2 uv,float e){
 void main(){
   vec2 p=gl_FragCoord.xy-uRes*.5; p.y=-p.y;
   vec2 uv0=p/uS0+.5,uv1=p/(uS0*.5)+.5,uv2=p/(uS0*.25)+.5;
-  float m1=mask(uv1,uE1),m2=mask(uv2,uE2);
+  // uA1/uA2 = 1 when a room's centre is exactly the next room (seamless zoom).
+  // Across the loop seam (last room -> first) the photos differ, so the next
+  // room is faded in instead (uA1 < 1) and the one after it stays hidden (uA2 = 0).
+  float m1=mask(uv1,uE1)*uA1,m2=mask(uv2,uE2)*uA2;
   vec3 c;
   if(m2>=1.)c=layer(uLo2,uHi2,uP[2],uQ[2],uW[2],uv2);
   else{
@@ -93,7 +96,7 @@ void main(){o=textureLod(s,gl_FragCoord.xy*2.*inv,0.);}`;
       const pr = (f) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, f)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(p)); return p; };
       this.prog = pr(FS); this.blit = pr(BLIT);
       const U = (n) => gl.getUniformLocation(this.prog, n);
-      this.u = { res: U('uRes'), s0: U('uS0'), e1: U('uE1'), e2: U('uE2'), time: U('uTime'), P: U('uP'), Q: U('uQ'), W: U('uW') };
+      this.u = { res: U('uRes'), s0: U('uS0'), e1: U('uE1'), e2: U('uE2'), a1: U('uA1'), a2: U('uA2'), time: U('uTime'), P: U('uP'), Q: U('uQ'), W: U('uW') };
       gl.useProgram(this.prog);
       ['uLo0', 'uHi0', 'uLo1', 'uHi1', 'uLo2', 'uHi2'].forEach((n, i) => gl.uniform1i(U(n), i));
       gl.useProgram(this.blit);
@@ -338,7 +341,16 @@ void main(){o=textureLod(s,gl_FragCoord.xy*2.*inv,0.);}`;
       const S = Math.max(w, h) * Math.pow(2, f);
       gl.useProgram(this.prog); gl.bindVertexArray(this.vao);
       gl.uniform2f(this.u.res, w, h); gl.uniform1f(this.u.s0, S);
-      gl.uniform1f(this.u.e1, 0.03 * (1 - sstep(0.72, 1, f))); gl.uniform1f(this.u.e2, 0.03);
+      // chained: every image's centre is exactly the next room, so the zoom can
+      // run seamlessly; otherwise (and across the loop seam) the next room fades in.
+      const seam = this.o.seamAfter, chained = !!this.o.chained;
+      const here = ((k % N) + N) % N, atSeam = !chained || here === seam;
+      gl.uniform1f(this.u.e1, atSeam ? 0.12 * (1 - sstep(0.75, 1, f)) : 0.03 * (1 - sstep(0.72, 1, f)));
+      gl.uniform1f(this.u.e2, 0.03);
+      const a1 = atSeam ? sstep(0.15, 0.75, f) : 1;
+      gl.uniform1f(this.u.a1, a1);
+      // The room two steps ahead fades together with the room it sits in
+      gl.uniform1f(this.u.a2, !chained || (here + 1) % N === seam ? 0 : a1);
       gl.uniform1f(this.u.time, (now - this.t0) / 1000);
       const sharp = r => 1.4 * clamp((r - 0.7) / 1.8, 0, 1);
       for (let s = 0; s < 3; s++) {
