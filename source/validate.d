@@ -283,7 +283,7 @@ unittest
     museum.pictures = museum.pictures[0 .. 16] ~ museum.pictures[17 .. $];    // drop picture 17
     museum.pictures[3].number = 5;                                          // duplicate 5, lose 4
     const problems = contentProblems(museum);
-    assert(problems.canFind("expected 33 pictures, found 32"));
+    assert(problems.canFind(format!"expected %d pictures, found %d"(pictureCount, pictureCount - 1)));
     assert(problems.canFind("picture 17 is missing"));
     assert(problems.canFind("picture 4 is missing"));
     assert(problems.canFind("picture 5 appears 2 times"));
@@ -292,12 +292,12 @@ unittest
 unittest
 {
     auto museum = validMuseum();
-    museum.pictures[2].invention = Invention(2006, "x", "y");       // arrival picture with an invention
+    museum.pictures[1].invention = Invention(2006, "x", "y");       // arrival picture with an invention
     museum.pictures[20].invention.get.explanation = "  ";
     museum.pictures[21].invention.nullify();
     museum.pictures[0].description = "";
     const problems = contentProblems(museum);
-    assert(problems.canFind("picture 3: arrival pictures 1-5 have no invention"));
+    assert(problems.canFind("picture 2: arrival pictures 1-2 have no invention"));
     assert(problems.canFind("picture 21: invention explanation is empty"));
     assert(problems.canFind("picture 22: invention is missing"));
     assert(problems.canFind("picture 1: description is empty (it is the image's alt text)"));
@@ -311,8 +311,9 @@ unittest
     museum.chapters[3].accent = "#12345g";
     museum.chapters[4].years = [2021, 2026];
     const problems = contentProblems(museum);
-    assert(problems.canFind("chapter 02 (room 2): pictures 8-8 overlap the previous chapter"));
-    assert(problems.canFind("pictures 20-20 belong to no chapter (gap before chapter 06 (room 6))"));
+    const overlap = museum.chapters[2].firstPicture, gap = museum.chapters[5].lastPicture + 1;
+    assert(problems.canFind(format!"chapter 02 (room 2): pictures %d-%d overlap the previous chapter"(overlap, overlap)));
+    assert(problems.canFind(format!"pictures %d-%d belong to no chapter (gap before chapter 06 (room 6))"(gap, gap)));
     assert(problems.canFind(`chapter 03 (room 3): accent "#12345g" is not a #rrggbb colour`));
     assert(problems.canFind("chapter 04 (room 4): years 2021-2026, expected 2021-2025"));
 

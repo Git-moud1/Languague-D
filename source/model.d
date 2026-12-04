@@ -2,7 +2,7 @@
  * The museum's data model and its fixed rules.
  *
  * The constants describe the museum itself (8 rooms of 5 years from 2006 to
- * 2046, 33 pictures, 4 image sizes); the compile-time checks make sure they
+ * 2046, 29 pictures, 3 image sizes); the compile-time checks make sure they
  * stay consistent with each other.
  */
 module model;
@@ -18,15 +18,15 @@ enum int firstYear = 2006;
 enum int lastYear = 2046;
 enum int roomCount = 8;
 enum int yearsPerRoom = 5;
-enum int pictureCount = 33;
+enum int pictureCount = 29;
 enum int chapterCount = roomCount + 1;           // the arrival + the 8 rooms
-enum int arrivalPictures = 5;                    // pictures 1-5 lead to the museum, no invention
-static immutable int[] imageWidths = [512, 1024, 2048, 4096];
+enum int arrivalPictures = 2;                    // pictures 1-2 lead to the museum, no invention
+static immutable int[] imageWidths = [512, 1024, 2048];
 
 static assert(roomCount * yearsPerRoom == lastYear - firstYear,
     "8 rooms of 5 years must span exactly 2006-2046");
 static assert(pictureCount - arrivalPictures >= roomCount, "every room needs at least one picture");
-static assert(imageWidths.length == 4 && imageWidths[0] == 512);
+static assert(imageWidths[0] == 512, "the next-picture card shows the 512 px image");
 
 /// Pill shown next to the chapter label.
 enum Badge
@@ -52,7 +52,7 @@ struct Invention
     string explanation;
 }
 
-/// One of the 33 photographs of the dive.
+/// One of the 29 photographs of the dive.
 struct Picture
 {
     int number;
@@ -145,9 +145,10 @@ const(Picture)[] picturesOf(const ref Museum museum, const ref Chapter chapter) 
     assertThrown!AssertError(roomYears(9));
 
     assert(imageFile(8, 2048) == "08-2048.webp");
-    assert(imageFile(33, 512) == "33-512.webp");
-    assertThrown!AssertError(imageFile(34, 512));
+    assert(imageFile(29, 512) == "29-512.webp");
+    assertThrown!AssertError(imageFile(30, 512));
     assertThrown!AssertError(imageFile(1, 800));
+    assertThrown!AssertError(imageFile(1, 4096));    // not shipped
 
     assert(roomPage(3) == "salle-03.html");
 }
