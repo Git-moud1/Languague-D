@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Musée 2046 — Réussites de l'humanité</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1420; overscroll-behavior: none; }
+  body { font-family: 'Poppins', sans-serif; color: #fff; user-select: none; -webkit-user-select: none; }
+  a { color: #fff; text-decoration: none; }
+
+  /* Stacking order: canvas < shades < UI < loader */
+  #stage { z-index: 0; position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: grab; touch-action: none; }
+  .shade-top { z-index: 1; position: fixed; left: 0; right: 0; top: 0; height: 24%; background: linear-gradient(to bottom, rgba(8,14,26,.42), rgba(8,14,26,0)); pointer-events: none; }
+  .shade-bottom { z-index: 1; position: fixed; left: 0; right: 0; bottom: 0; height: 44%; background: linear-gradient(to top, rgba(6,10,20,.6), rgba(6,10,20,0)); pointer-events: none; }
+
+  /* Elements that fade/slide in once the loader is gone */
+  .enter { opacity: 0; transform: translateY(16px); }
+
+  header, #word, .head-wrap, #cards, #ruler, #hint, .credits { z-index: 2; }
+  header { position: fixed; left: 0; right: 0; top: 0; padding: 30px 6.5vw 0; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+  header nav { display: flex; gap: clamp(18px, 3vw, 52px); pointer-events: auto; }
+  header a { position: relative; font-size: 13px; font-weight: 500; padding-bottom: 4px; }
+  header a::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: #fff; transform: scaleX(0); transform-origin: right; transition: transform .5s cubic-bezier(.77,0,.18,1); }
+  header a:hover::after, header a:focus-visible::after { transform: scaleX(1); transform-origin: left; }
+
+  #word { position: fixed; top: 22px; left: 50%; transform: translate(-50%, 16px); opacity: 0; text-align: center; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  #word .title { font-family: 'Marcellus', serif; font-size: clamp(30px, 3.1vw, 46px); letter-spacing: .2em; margin-right: -.2em; line-height: 1; white-space: nowrap; }
+  #word .sub { font-size: 10px; font-weight: 600; letter-spacing: .42em; margin-right: -.42em; white-space: nowrap; }
+
+  .head-wrap { position: fixed; left: 4.2vw; bottom: clamp(26px, 5.4vh, 56px); pointer-events: none; max-width: calc(100vw - 8.4vw); }
+  #label { display: flex; align-items: center; gap: 12px; transition: opacity .4s; }
+  #label .dash { width: 28px; height: 1px; background: #fff; flex: none; }
+  #labelT { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .28em; }
+  #badge { display: none; font-size: 9px; font-weight: 600; letter-spacing: .2em; border: 1px solid #fff; border-radius: 99px; padding: 4px 10px 3px; white-space: nowrap; }
+  /* Height-capped too, so the heading never climbs into the title on short windows */
+  h1 { margin: 14px 0 0; font-weight: 700; font-size: clamp(36px, min(6.1vw, 11vh), 104px); line-height: .98; letter-spacing: -.035em; text-shadow: 0 2px 30px rgba(0,0,0,.22); }
+  h1 .mask { display: block; overflow: hidden; padding-bottom: .1em; margin-bottom: -.1em; }
+  h1 .line { display: block; }
+
+  /* min-height is set from app.js to the tallest room text, so the heading never jumps */
+  /* min-height is set from app.js to the tallest picture text, so the headline never jumps */
+  #panelWrap { margin-top: 18px; max-width: min(520px, 44vw, calc(100vw - 8.4vw - 560px)); }
+  #panel { display: flex; flex-direction: column; gap: 4px; }
+  #pYear { display: none; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #pName { font-size: 20px; font-weight: 600; line-height: 1.25; text-wrap: pretty; }
+  #pText { font-size: 14px; line-height: 1.5; color: rgba(255,255,255,.9); text-wrap: pretty; }
+
+  #cards { position: fixed; right: 4.2vw; bottom: clamp(26px, 5.4vh, 56px); display: flex; gap: 16px; align-items: stretch; }
+  .card { box-sizing: border-box; background: #fff; color: #121418; border-radius: 20px; box-shadow: 0 20px 50px -18px rgba(0,0,0,.45); transition: transform .35s cubic-bezier(.16,1,.3,1); }
+  .card:hover { transform: translateY(-4px); }
+  #next { position: relative; width: 360px; min-width: 0; padding: 12px; display: flex; gap: 14px; align-items: center; cursor: pointer; font: inherit; text-align: left; border: 0; }
+  #next:focus-visible { outline: 2px solid #ffc65c; outline-offset: 3px; }
+  #thumb { width: 96px; height: 74px; border-radius: 13px; object-fit: cover; flex: none; transition: opacity .18s; background: #dfe2e7; }
+  #cTextWrap { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; padding-right: 26px; transition: opacity .18s; }
+  #cTextWrap .k { font-size: 10px; font-weight: 600; letter-spacing: .22em; color: #9aa1ad; }
+  #cTitle { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #cLine { font-size: 11px; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #arrow { display: flex; position: absolute; top: 12px; right: 12px; width: 24px; height: 24px; border-radius: 50%; background: #121418; color: #fff; align-items: center; justify-content: center; font-size: 12px; line-height: 1; transition: transform .35s cubic-bezier(.16,1,.3,1); }
+  #next:hover #arrow { transform: translateX(3px); }
+  .year-card { flex: none; padding: 14px 22px; display: flex; flex-direction: column; justify-content: center; }
+  #year { font-size: 34px; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .year-card .k { font-size: 12px; color: #8b93a1; }
+
+  #ruler { position: fixed; right: 2.1vw; top: max(18vh, 110px); bottom: max(30vh, 180px); width: 1px; pointer-events: none; }
+  #ruler .axis { position: absolute; inset: 0; background: rgba(255,255,255,.55); }
+  #ruler .tick { position: absolute; right: 0; height: 1px; background: rgba(255,255,255,.55); }
+  #ruler .tick-label { position: absolute; right: 20px; transform: translateY(50%); font-size: 10px; font-weight: 500; letter-spacing: .08em; color: rgba(255,255,255,.75); font-variant-numeric: tabular-nums; }
+  #dotWrap { position: absolute; left: 0; top: 0; bottom: 0; width: 1px; will-change: transform; }
+  #dotWrap .dot { position: absolute; left: 50%; bottom: 0; width: 11px; height: 11px; margin: 0 0 -5.5px -5.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 12px 3px rgba(255,198,120,.65); }
+
+  #hint { display: flex; position: fixed; left: 50%; bottom: 42px; transform: translateX(-50%); flex-direction: column; align-items: center; gap: 10px; pointer-events: none; transition: opacity .8s; opacity: 0; }
+  #hint .mouse { width: 18px; height: 28px; border: 1.5px solid rgba(255,255,255,.85); border-radius: 10px; box-sizing: border-box; display: flex; justify-content: center; padding-top: 5px; }
+  #hintDot { width: 3px; height: 6px; border-radius: 2px; background: #fff; }
+  #hint .k { font-size: 11px; font-weight: 600; letter-spacing: .3em; margin-right: -.3em; white-space: nowrap; }
+
+  .credits a { color: inherit; text-decoration: underline; pointer-events: auto; }
+  /* Text version link for keyboard and screen-reader users: shown when focused */
+  .skip { position: fixed; left: 12px; top: 12px; z-index: 20; padding: 6px 10px; border-radius: 6px; background: #fff; color: #121418; font-size: 12px; transform: translateY(-200%); }
+  .skip:focus { transform: none; }
+  .credits { position: fixed; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 10px; color: rgba(255,255,255,.55); pointer-events: none; padding: 0 20px; }
+
+  #loader { position: fixed; inset: 0; background: #0d1420; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; transition: opacity 1s; z-index: 10; }
+  #loader .title { font-family: 'Marcellus', serif; font-size: 40px; letter-spacing: .2em; margin-right: -.2em; }
+  #loader .bar { width: 160px; height: 1px; background: rgba(255,255,255,.18); overflow: hidden; }
+  #fill { width: 100%; height: 100%; background: #fff; transform: scaleX(0); transform-origin: left; transition: transform .3s; }
+  #loader .error { display: none; max-width: 320px; text-align: center; font-size: 13px; line-height: 1.5; color: rgba(255,255,255,.8); }
+
+  /* Responsive breakpoints (mirror the original design's JS layout values) */
+  /* Credits sit under the cards; hide them where there is no room left below */
+  @media (max-width: 1199px), (max-height: 599px) { .credits { display: none; } }
+  @media (max-width: 1099px) {
+    #next { width: 300px; }
+    #panelWrap { max-width: min(520px, 44vw, calc(100vw - 8.4vw - 500px)); }
+  }
+  /* Below 1400px the hint would sit on the room text and the cards */
+  @media (max-width: 1399px) { #hint { display: none; } }
+  @media (max-height: 420px) { #ruler { display: none; } }
+  @media (max-width: 759px) {
+    header nav, #ruler, #arrow, #pText { display: none; }
+    .head-wrap { left: 20px; bottom: 200px; }
+    h1 { font-size: min(12vw, 9vh); }
+    #panelWrap { max-width: calc(100vw - 40px); }
+    #cards { left: 20px; right: 20px; bottom: 20px; gap: 10px; }
+    #next { flex: 1 1 auto; width: auto; }
+    #cTextWrap { padding-right: 0; }
+    #thumb { width: 64px; height: 52px; }
+  }
+</style>
+</head>
+<body>
+  <a class="skip" href="site/salles/index.html">Version texte des salles</a>
+  <canvas id="stage" aria-label="Voyage zoomé à travers les salles du musée"></canvas>
+  <div class="shade-top"></div>
+  <div class="shade-bottom"></div>
+
+  <header id="nav" class="enter">
+    <nav>
+      <a href="#visite" data-go="1">La Visite</a>
+      <a href="#salles" data-go="6">Les Salles</a>
+    </nav>
+    <nav>
+      <a href="#futur" data-go="22">Souvenirs du Futur</a>
+      <a href="#projet" data-go="33">Le Projet</a>
+    </nav>
+  </header>
+
+  <div id="word">
+    <div class="title">MUSÉE 2046</div>
+    <div class="sub">RÉUSSITES DE L'HUMANITÉ</div>
+  </div>
+
+  <div class="head-wrap">
+    <div id="head" class="enter">
+      <div id="label">
+        <span class="dash"></span>
+        <span id="labelT"></span>
+        <span id="badge"></span>
+      </div>
+      <h1>
+        <span class="mask"><span id="l1" class="line"></span></span>
+        <span class="mask"><span id="l2" class="line"></span></span>
+      </h1>
+    </div>
+    <div id="panelWrap" class="enter" aria-live="polite">
+      <div id="panel">
+        <div id="pYear"></div>
+        <div id="pName"></div>
+        <div id="pText"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="cards" class="enter">
+    <button id="next" class="card" type="button" aria-label="Salle suivante">
+      <img id="thumb" alt="">
+      <div id="cTextWrap">
+        <div class="k">SUIVANT</div>
+        <div id="cTitle"></div>
+        <div id="cLine"></div>
+      </div>
+      <div id="arrow" aria-hidden="true">→</div>
+    </button>
+    <div class="card year-card">
+      <div id="year"></div>
+      <div class="k">année visitée</div>
+    </div>
+  </div>
+
+  <div id="ruler" class="enter" aria-hidden="true">
+    <div class="axis"></div>
+    <div id="dotWrap"><div class="dot"></div></div>
+  </div>
+
+  <div id="hint" aria-hidden="true">
+    <div class="mouse"><div id="hintDot"></div></div>
+    <div class="k">DÉFILEZ POUR VOYAGER</div>
+  </div>
+
+  <div class="credits">La Nuit de l'Info 2026 · Architecture inspirée du MAS (Anvers) et du Louvre Abu Dhabi · Salles 5 à 8 : souvenirs du futur · <a href="site/salles/index.html">Version texte des salles</a></div>
+
+  <div id="loader">
+    <div class="title">MUSÉE 2046</div>
+    <div class="bar"><div id="fill"></div></div>
+    <div class="error" id="loadError">Ce navigateur ne prend pas en charge WebGL2, nécessaire pour la visite.</div>
+  </div>
+
+  <script src="site/data.js"></script>
+  <script src="zoom-engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

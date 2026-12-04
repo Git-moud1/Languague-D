@@ -1,0 +1,6 @@
+.dub/
+bin/
+*.o
+*.lst
+musee-test-*
+__test__*
