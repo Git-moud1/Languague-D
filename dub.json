@@ -1,0 +1,14 @@
+{
+	"name": "musee",
+	"description": "MUSÉE 2046 content engine: validates the museum content and generates the files of the website.",
+	"authors": ["Équipe MUSÉE 2046"],
+	"license": "MIT",
+	"targetType": "executable",
+	"targetPath": "bin",
+	"mainSourceFile": "source/app.d",
+	"buildRequirements": ["disallowDeprecations"],
+	"configurations": [
+		{ "name": "application" },
+		{ "name": "unittest", "targetName": "musee-test" }
+	]
+}
